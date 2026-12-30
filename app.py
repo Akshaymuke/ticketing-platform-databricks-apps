@@ -11,6 +11,7 @@ Schema (created automatically on first request):
         ticket_id   SERIAL PRIMARY KEY
         title       TEXT NOT NULL
         status      TEXT ('open' | 'in_progress' | 'resolved')
+        priority    TEXT ('low' | 'medium' | 'high' | 'urgent')
         created_by  TEXT NOT NULL
         created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 
@@ -49,6 +50,7 @@ app = Flask(__name__)
 _w = WorkspaceClient()
 
 ALLOWED_STATUSES = ("open", "in_progress", "resolved")
+ALLOWED_PRIORITIES = ("low", "medium", "high", "urgent")
 
 
 # ---------------------------------------------------------------------------
@@ -56,10 +58,10 @@ ALLOWED_STATUSES = ("open", "in_progress", "resolved")
 # ---------------------------------------------------------------------------
 
 SEED_TICKETS = [
-    # (title, status, created_by)
-    ("Login page returns 500 error for some users", "open", "alice@example.com"),
-    ("Cannot export the monthly usage report to CSV", "in_progress", "bob@example.com"),
-    ("Need additional seats for the analytics team", "resolved", "carol@example.com"),
+    # (title, status, priority, created_by)
+    ("Login page returns 500 error for some users", "open", "high", "alice@example.com"),
+    ("Cannot export the monthly usage report to CSV", "in_progress", "medium", "bob@example.com"),
+    ("Need additional seats for the analytics team", "resolved", "low", "carol@example.com"),
 ]
 
 SEED_MESSAGES = [
@@ -88,6 +90,9 @@ def ensure_schema():
         )
         """
     )
+    run_write(
+        "ALTER TABLE tickets ADD COLUMN IF NOT EXISTS priority TEXT DEFAULT 'medium'"
+    )
     # The foreign key guarantees every message references a real ticket.
     run_write(
         """
@@ -113,10 +118,10 @@ def _seed_sample_data():
     if run_query("SELECT 1 AS present FROM tickets LIMIT 1"):
         return  # already has data
     with get_connection() as conn, conn.cursor() as cur:
-        for title, status, created_by in SEED_TICKETS:
+        for title, status, priority, created_by in SEED_TICKETS:
             cur.execute(
-                "INSERT INTO tickets (title, status, created_by) VALUES (%s, %s, %s)",
-                (title, status, created_by),
+                "INSERT INTO tickets (title, status, priority, created_by) VALUES (%s, %s, %s, %s)",
+                (title, status, priority, created_by),
             )
         for ticket_no, message_text, author in SEED_MESSAGES:
             cur.execute(
@@ -172,19 +177,52 @@ def index():
     return render_template("index.html")
 
 
+@app.route("/stats")
+def ticket_stats():
+    """Return ticket totals by status and priority for the dashboard."""
+    ensure_schema()
+    stats = run_query(
+        """
+        SELECT COUNT(*) AS total,
+               COUNT(*) FILTER (WHERE status = 'open') AS open,
+               COUNT(*) FILTER (WHERE status = 'in_progress') AS in_progress,
+               COUNT(*) FILTER (WHERE status = 'resolved') AS resolved,
+               COUNT(*) FILTER (WHERE priority = 'low') AS low,
+               COUNT(*) FILTER (WHERE priority = 'medium') AS medium,
+               COUNT(*) FILTER (WHERE priority = 'high') AS high,
+               COUNT(*) FILTER (WHERE priority = 'urgent') AS urgent
+        FROM tickets
+        """
+    )[0]
+    return jsonify(stats)
+
+
 @app.route("/tickets", methods=["GET"])
 def list_tickets():
-    """List all tickets, newest first, with their message counts."""
+    """List tickets, newest first, with message counts and optional status filter."""
     ensure_schema()
+    status = request.args.get("status", "")
+    if status and status not in ALLOWED_STATUSES:
+        return jsonify({
+            "error": f"Unknown status filter. Use one of: {', '.join(ALLOWED_STATUSES)}.",
+            "field": "status",
+        }), 400
+    params = ()
+    status_clause = ""
+    if status:
+        status_clause = "WHERE t.status = %s"
+        params = (status,)
     rows = run_query(
-        """
-        SELECT t.ticket_id, t.title, t.status, t.created_by, t.created_at,
+        f"""
+        SELECT t.ticket_id, t.title, t.status, t.priority, t.created_by, t.created_at,
                COUNT(m.message_id) AS message_count
         FROM tickets t
         LEFT JOIN ticket_messages m ON m.ticket_id = t.ticket_id
+        {status_clause}
         GROUP BY t.ticket_id
         ORDER BY t.created_at DESC, t.ticket_id DESC
-        """
+        """,
+        params,
     )
     return jsonify(rows)
 
@@ -193,25 +231,46 @@ def list_tickets():
 def create_ticket():
     """Create a new ticket. Body: {"title": str, "status": str?, "created_by": str?}."""
     ensure_schema()
-    payload = request.get_json(silent=True) or {}
+    payload = request.get_json(silent=True)
+    if payload is None:
+        return jsonify({
+            "error": "Request body must be valid JSON with a title field.",
+            "field": "title",
+        }), 400
+    payload = payload or {}
     title = (payload.get("title") or "").strip()
     status = (payload.get("status") or "open").strip()
+    priority = (payload.get("priority") or "medium").strip()
     created_by = (payload.get("created_by") or _current_user_email()).strip()
 
-    if not title:
-        return jsonify({"error": "title is required"}), 400
+    if not title or len(title) > 200:
+        return jsonify({
+            "error": "Title is required and must be 200 characters or fewer.",
+            "field": "title",
+        }), 400
     if status not in ALLOWED_STATUSES:
-        return jsonify(
-            {"error": f"status must be one of: {', '.join(ALLOWED_STATUSES)}"}
-        ), 400
+        return jsonify({
+            "error": f"Status must be one of: {', '.join(ALLOWED_STATUSES)}.",
+            "field": "status",
+        }), 400
+    if priority not in ALLOWED_PRIORITIES:
+        return jsonify({
+            "error": f"Priority must be one of: {', '.join(ALLOWED_PRIORITIES)}.",
+            "field": "priority",
+        }), 400
+    if len(created_by) > 200:
+        return jsonify({
+            "error": "Created by must be 200 characters or fewer.",
+            "field": "created_by",
+        }), 400
 
     ticket = run_query(
         """
-        INSERT INTO tickets (title, status, created_by)
-        VALUES (%s, %s, %s)
-        RETURNING ticket_id, title, status, created_by, created_at
+        INSERT INTO tickets (title, status, priority, created_by)
+        VALUES (%s, %s, %s, %s)
+        RETURNING ticket_id, title, status, priority, created_by, created_at
         """,
-        (title, status, created_by),
+        (title, status, priority, created_by),
     )[0]
     return jsonify(ticket), 201
 
@@ -222,7 +281,7 @@ def get_ticket(ticket_id):
     ensure_schema()
     tickets = run_query(
         """
-        SELECT ticket_id, title, status, created_by, created_at
+        SELECT ticket_id, title, status, priority, created_by, created_at
         FROM tickets WHERE ticket_id = %s
         """,
         (ticket_id,),
@@ -244,16 +303,65 @@ def get_ticket(ticket_id):
     return jsonify(ticket)
 
 
+@app.route("/tickets/<int:ticket_id>/priority", methods=["PATCH"])
+def update_ticket_priority(ticket_id):
+    """Update a ticket priority. Body: {"priority": "low" | "medium" | "high" | "urgent"}."""
+    ensure_schema()
+    payload = request.get_json(silent=True)
+    if payload is None:
+        return jsonify({
+            "error": "Request body must be valid JSON with a priority field.",
+            "field": "priority",
+        }), 400
+    priority = (payload.get("priority") or "").strip()
+    if priority not in ALLOWED_PRIORITIES:
+        return jsonify({
+            "error": f"Priority must be one of: {', '.join(ALLOWED_PRIORITIES)}.",
+            "field": "priority",
+        }), 400
+    updated = run_write(
+        "UPDATE tickets SET priority = %s WHERE ticket_id = %s",
+        (priority, ticket_id),
+    )
+    if not updated:
+        return jsonify({"error": f"Ticket {ticket_id} was not found."}), 404
+    return jsonify({"ticket_id": ticket_id, "priority": priority})
+
+
+@app.route("/tickets/<int:ticket_id>", methods=["DELETE"])
+def delete_ticket(ticket_id):
+    """Delete a ticket and its messages; the UI asks for confirmation first."""
+    ensure_schema()
+    deleted = run_write("DELETE FROM tickets WHERE ticket_id = %s", (ticket_id,))
+    if not deleted:
+        return jsonify({"error": f"Ticket {ticket_id} was not found."}), 404
+    return "", 204
+
+
 @app.route("/tickets/<int:ticket_id>/messages", methods=["POST"])
 def add_message(ticket_id):
     """Add a message to a ticket. Body: {"message_text": str, "author": str?}."""
     ensure_schema()
-    payload = request.get_json(silent=True) or {}
+    payload = request.get_json(silent=True)
+    if payload is None:
+        return jsonify({
+            "error": "Request body must be valid JSON with a message_text field.",
+            "field": "message_text",
+        }), 400
+    payload = payload or {}
     message_text = (payload.get("message_text") or "").strip()
     author = (payload.get("author") or _current_user_email()).strip()
 
-    if not message_text:
-        return jsonify({"error": "message_text is required"}), 400
+    if not message_text or len(message_text) > 2000:
+        return jsonify({
+            "error": "Message is required and must be 2000 characters or fewer.",
+            "field": "message_text",
+        }), 400
+    if len(author) > 200:
+        return jsonify({
+            "error": "Author must be 200 characters or fewer.",
+            "field": "author",
+        }), 400
 
     # The FK would reject it anyway; check first for a friendly 404.
     if not run_query("SELECT 1 AS present FROM tickets WHERE ticket_id = %s", (ticket_id,)):
@@ -277,9 +385,10 @@ def update_ticket_status(ticket_id):
     payload = request.get_json(silent=True) or {}
     status = (payload.get("status") or "").strip()
     if status not in ALLOWED_STATUSES:
-        return jsonify(
-            {"error": f"status must be one of: {', '.join(ALLOWED_STATUSES)}"}
-        ), 400
+        return jsonify({
+            "error": f"Status must be one of: {', '.join(ALLOWED_STATUSES)}.",
+            "field": "status",
+        }), 400
 
     updated = run_write(
         "UPDATE tickets SET status = %s WHERE ticket_id = %s",
@@ -290,7 +399,7 @@ def update_ticket_status(ticket_id):
 
     ticket = run_query(
         """
-        SELECT ticket_id, title, status, created_by, created_at
+        SELECT ticket_id, title, status, priority, created_by, created_at
         FROM tickets WHERE ticket_id = %s
         """,
         (ticket_id,),
