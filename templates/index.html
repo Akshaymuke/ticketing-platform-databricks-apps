@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Support Ticketing Platform</title>
+  <style>
+    :root {
+      --maroon: #7b1e3b;
+      --deep-maroon: #58152b;
+      --gold: #d4a017;
+      --light-gold: #f0d375;
+      --cream: #fff8e7;
+      --ink: #34252a;
+      --teal: #167d6e;
+      --card: #fffdf7;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--ink);
+      background: var(--cream);
+      font-family: "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+    }
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      opacity: .05;
+      background-image:
+        radial-gradient(circle at 20% 20%, var(--maroon) 2px, transparent 2px),
+        radial-gradient(circle at 80% 80%, var(--gold) 2px, transparent 2px),
+        radial-gradient(circle at 50% 50%, var(--teal) 1.5px, transparent 1.5px);
+      background-size: 42px 42px, 56px 56px, 34px 34px;
+      pointer-events: none;
+    }
+    header {
+      position: relative;
+      color: var(--cream);
+      background: linear-gradient(135deg, var(--deep-maroon), var(--maroon) 60%, #8f2c45);
+      padding: 26px 30px 22px;
+      border-bottom: 4px solid var(--gold);
+      box-shadow: 0 3px 14px rgba(88, 21, 43, .25);
+    }
+    header::after {
+      content: "";
+      position: absolute;
+      left: 0; right: 0; bottom: -4px;
+      height: 4px;
+      background: repeating-linear-gradient(90deg, var(--gold) 0 14px, #b07f10 14px 22px);
+    }
+    .brand { display: flex; align-items: center; gap: 18px; max-width: 1200px; margin: 0 auto; }
+    .emblem {
+      width: 62px; height: 62px;
+      display: grid; place-items: center;
+      border: 2px solid var(--light-gold);
+      border-radius: 50% 50% 8px 50%;
+      background: radial-gradient(circle at 30% 30%, #9c3450, var(--deep-maroon));
+      font-size: 28px;
+    }
+    h1 {
+      margin: 0;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 27px;
+      letter-spacing: .3px;
+    }
+    .tagline { margin: 5px 0 0; color: var(--light-gold); font-size: 14px; }
+    .ornament { color: var(--gold); font-size: 18px; letter-spacing: 8px; margin-top: 8px; }
+    main {
+      position: relative;
+      max-width: 1200px;
+      margin: 26px auto 40px;
+      padding: 0 22px;
+      display: grid;
+      grid-template-columns: minmax(320px, 1fr) minmax(420px, 1.35fr);
+      gap: 22px;
+      align-items: start;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid #e7d3a8;
+      border-radius: 12px;
+      padding: 22px;
+      box-shadow: 0 5px 18px rgba(88, 21, 43, .09);
+    }
+    .card + .card { margin-top: 20px; }
+    .card h2 {
+      margin: 0 0 16px;
+      color: var(--maroon);
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 19px;
+      padding-bottom: 10px;
+      border-bottom: 2px solid var(--gold);
+      display: flex; align-items: center; gap: 8px;
+    }
+    label { display: block; margin-top: 14px; font-size: 14px; font-weight: 600; color: #5c4a42; }
+    input, select, textarea, button { font: inherit; }
+    input, select, textarea {
+      width: 100%;
+      margin-top: 7px;
+      padding: 10px 12px;
+      color: var(--ink);
+      background: #fff;
+      border: 1px solid #d9c48d;
+      border-radius: 8px;
+      outline: none;
+    }
+    input:focus, select:focus, textarea:focus { border-color: var(--maroon); box-shadow: 0 0 0 3px rgba(123, 30, 59, .13); }
+    textarea { resize: vertical; }
+    button {
+      width: 100%;
+      margin-top: 18px;
+      padding: 11px 18px;
+      color: var(--cream);
+      background: linear-gradient(135deg, var(--maroon), #963049);
+      border: 1px solid var(--gold);
+      border-radius: 8px;
+      font-weight: 700;
+      letter-spacing: .3px;
+      cursor: pointer;
+      transition: transform .12s ease, box-shadow .12s ease;
+    }
+    button:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(123, 30, 59, .24); }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th {
+      text-align: left;
+      padding: 10px 8px;
+      color: var(--maroon);
+      background: #f7ecd4;
+      border-bottom: 2px solid var(--gold);
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: .4px;
+    }
+    td { padding: 11px 8px; border-bottom: 1px solid #eee0be; vertical-align: top; }
+    tr.clickable { cursor: pointer; }
+    tr.clickable:hover td { background: #fff3d9; }
+    tr.selected td { background: #f2dfba; }
+    .badge {
+      display: inline-block;
+      min-width: 92px;
+      text-align: center;
+      padding: 4px 10px;
+      border-radius: 14px;
+      border: 1px solid;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .open { color: #8a4b00; background: #fff0d6; border-color: #e3b667; }
+    .in_progress { color: #0b4f9e; background: #e3effb; border-color: #91b8dc; }
+    .resolved { color: #17603f; background: #e2f4e8; border-color: #86c6a4; }
+    .muted { color: #8a7367; font-size: 13px; }
+    .meta { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 10px 0 16px; }
+    .msg { padding: 12px 0; border-bottom: 1px dashed #d9c48d; }
+    .msg:last-child { border-bottom: 0; }
+    .msg-meta { color: var(--teal); font-size: 12px; font-weight: 700; margin-bottom: 4px; }
+    .msg-meta span { color: #8a7367; font-weight: 400; }
+    .notice { margin-top: 12px; padding: 10px 12px; border-radius: 8px; font-size: 13px; }
+    .notice.error { color: #7a1c1c; background: #fde8e8; border: 1px solid #efb2b2; }
+    .notice.success { color: #17603f; background: #e2f4e8; border: 1px solid #86c6a4; }
+    footer { text-align: center; color: #8a7367; font-size: 12px; padding: 18px; }
+    @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="emblem" aria-hidden="true">🪷</div>
+      <div>
+        <h1>Support Ticketing Platform</h1>
+        <p class="tagline">A simple, reliable way to manage support requests</p>
+        <div class="ornament" aria-hidden="true">✦ ❖ ✦</div>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section>
+      <div class="card">
+        <h2>🪔 New Ticket</h2>
+        <form id="new-ticket">
+          <label>Title
+            <input id="title" required placeholder="Briefly describe your request">
+          </label>
+          <label>Status
+            <select id="status">
+              <option value="open">Open</option>
+              <option value="in_progress">In Progress</option>
+              <option value="resolved">Resolved</option>
+            </select>
+          </label>
+          <button>Create Ticket</button>
+        </form>
+        <div id="ticket-notice" class="notice" hidden></div>
+      </div>
+
+      <div class="card">
+        <h2>📜 Tickets (<span id="count">0</span>)</h2>
+        <table id="tickets">
+          <thead>
+            <tr><th>#</th><th>Title</th><th>Status</th><th>Created By</th><th>Msgs</th></tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+        <p class="muted" id="no-tickets" hidden>No tickets yet. Create the first one above.</p>
+      </div>
+    </section>
+
+    <section>
+      <div class="card">
+        <h2>🗃️ Ticket Detail</h2>
+        <p class="muted" id="no-selection">Select a ticket to view and update its conversation.</p>
+        <div id="detail" hidden>
+          <h3 id="d-title" style="margin:0 0 10px;color:var(--maroon)"></h3>
+          <div class="meta">
+            <span class="badge" id="d-status"></span>
+            <span class="muted" id="d-meta"></span>
+          </div>
+          <label>Set Status
+            <select id="d-status-select">
+              <option value="open">Open</option>
+              <option value="in_progress">In Progress</option>
+              <option value="resolved">Resolved</option>
+            </select>
+          </label>
+          <div id="messages" style="margin:18px 0"></div>
+          <form id="new-message">
+            <label>Add Message
+              <textarea id="message-text" rows="3" required placeholder="Write a reply..."></textarea>
+            </label>
+            <button>Post Message</button>
+          </form>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>✦ Internal Support Platform ✦</footer>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const esc = (s) => String(s).replace(/[&<>"']/g,
+      (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':"&quot;","'":'&#39;'}[c]));
+    const statusLabel = { open: 'Open', in_progress: 'In Progress', resolved: 'Resolved' };
+    let currentId = null;
+
+    function notice(id, message, kind = 'success') {
+      const el = $(id);
+      el.textContent = message;
+      el.className = 'notice ' + kind;
+      el.hidden = false;
+      setTimeout(() => { el.hidden = true; }, 3500);
+    }
+
+    async function api(path, opts) {
+      const resp = await fetch(path, opts);
+      if (!resp.ok) {
+        const body = await resp.json().catch(() => ({}));
+        throw new Error(body.error || resp.statusText);
+      }
+      return resp.json();
+    }
+
+    async function loadTickets() {
+      const tickets = await api('/tickets');
+      const tbody = document.querySelector('#tickets tbody');
+      tbody.innerHTML = '';
+      $('no-tickets').hidden = tickets.length > 0;
+      $('count').textContent = tickets.length;
+      for (const t of tickets) {
+        const tr = document.createElement('tr');
+        tr.className = 'clickable' + (t.ticket_id === currentId ? ' selected' : '');
+        tr.innerHTML =
+          `<td>${t.ticket_id}</td>` +
+          `<td>${esc(t.title)}</td>` +
+          `<td><span class="badge ${t.status}">${statusLabel[t.status] || esc(t.status)}</span></td>` +
+          `<td>${esc(t.created_by)}</td>` +
+          `<td>${t.message_count}</td>`;
+        tr.onclick = () => loadTicket(t.ticket_id);
+        tbody.appendChild(tr);
+      }
+    }
+
+    async function loadTicket(id) {
+      currentId = id;
+      const t = await api('/tickets/' + id);
+      $('no-selection').hidden = true;
+      $('detail').hidden = false;
+      $('d-title').textContent = '#' + t.ticket_id + ' · ' + t.title;
+      $('d-status').textContent = statusLabel[t.status] || t.status;
+      $('d-status').className = 'badge ' + t.status;
+      $('d-meta').textContent = 'Created by ' + t.created_by;
+      $('d-status-select').value = t.status;
+      const box = $('messages');
+      box.innerHTML = '';
+      for (const m of t.messages) {
+        const div = document.createElement('div');
+        div.className = 'msg';
+        div.innerHTML =
+          `<div class="msg-meta">${esc(m.author)} <span>· ${new Date(m.created_at).toLocaleString()}</span></div>` +
+          `<div>${esc(m.message_text)}</div>`;
+        box.appendChild(div);
+      }
+      await loadTickets();
+    }
+
+    $('new-ticket').onsubmit = async (e) => {
+      e.preventDefault();
+      try {
+        const ticket = await api('/tickets', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({title: $('title').value, status: $('status').value})
+        });
+        $('title').value = '';
+        notice('ticket-notice', 'Ticket #' + ticket.ticket_id + ' created successfully.');
+        await loadTickets();
+      } catch (err) {
+        notice('ticket-notice', err.message, 'error');
+      }
+    };
+
+    $('new-message').onsubmit = async (e) => {
+      e.preventDefault();
+      if (currentId == null) return;
+      try {
+        await api('/tickets/' + currentId + '/messages', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({message_text: $('message-text').value})
+        });
+        $('message-text').value = '';
+        await loadTicket(currentId);
+      } catch (err) {
+        alert(err.message);
+      }
+    };
+
+    $('d-status-select').onchange = async (e) => {
+      if (currentId == null) return;
+      try {
+        await api('/tickets/' + currentId + '/status', {
+          method: 'PATCH',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({status: e.target.value})
+        });
+        await loadTicket(currentId);
+      } catch (err) {
+        alert(err.message);
+      }
+    };
+
+    loadTickets().catch((err) => alert(err.message));
+  </script>
+</body>
+</html>
