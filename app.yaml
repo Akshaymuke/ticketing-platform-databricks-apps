@@ -1,0 +1,14 @@
+# Databricks App configuration for the internal support ticketing platform.
+# Deploys with: databricks apps deploy <app-name> --source-file-path=app.yaml
+
+command:
+  - "python"
+  - "app.py"
+
+env:
+  # app.py reads the Lakebase Postgres connection URL from this secret
+  # (scope "database", key "lakebase-url") using the Databricks SDK.
+  - name: LAKEBASE_SECRET_SCOPE
+    value: "database"
+  - name: LAKEBASE_SECRET_KEY
+    value: "lakebase-url"

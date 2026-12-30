@@ -1,0 +1,5 @@
+# Python dependencies for the ticketing app (app.py).
+# Versions are minimums; Databricks Apps installs them at deploy time.
+flask>=3.0.3
+psycopg2-binary>=2.9.9
+databricks-sdk>=0.30.0
